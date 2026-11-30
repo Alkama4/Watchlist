@@ -30,7 +30,7 @@ const absoluteInitialSearchParams = {
     genres_exclude: [],
     sort_by: 'default',
     sort_direction: 'default',
-    name_match_mode: 'exact',
+    name_match_mode: 'contains',
 };
 
 const initialSearchResults = {
@@ -94,7 +94,7 @@ export const useSearchStore = defineStore('search', () => {
         let baseParams = {
             ...absoluteInitialSearchParams,
             ...(route.name === 'Search' && {
-                sort_by: 'title_name',
+                sort_by: 'name_match',
             }),
             ...(route.name !== 'Search' && {
                 name_match_mode: 'contains',

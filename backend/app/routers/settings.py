@@ -3,6 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from app.dependencies import get_db
 from app.settings.config import REVERSE_TYPE_MAP
+from app.enums import SortBy
 from app.models import Setting
 from app.schemas import (
     EnumChoice,
@@ -24,6 +25,8 @@ def build_enum_choices(setting: Setting):
 
     for option in enum_cls:
         if option.name == "default":
+            continue
+        elif setting.key == "sort_by" and option is SortBy.name_match:
             continue
         elif option.value == setting.default_value:
             label = f"{format_label(option.name)} (Default)"

@@ -64,17 +64,6 @@ def _apply_name_search(stmt, q: TitleQueryIn):
     if not clean_query:
         return stmt, None
 
-    # EXACT: Complete title name match (case-insensitive)
-    if q.name_match_mode == NameMatchMode.exact:
-        name_match = exists().where(
-            and_(
-                TitleTranslation.title_id == Title.title_id,
-                func.lower(TitleTranslation.name) == clean_query.lower()
-            )
-        )
-
-        return stmt.where(name_match), None
-
     # CONTAINS: Partial title name match
     elif q.name_match_mode == NameMatchMode.contains:
         # Escape SQL LIKE wildcard characters
@@ -330,6 +319,78 @@ def _title_name_sort_expression(locale_ctx: LanguageContext):
         .scalar_subquery()
     )
 
+
+async def _apply_similarity_sorting(stmt, q: TitleQueryIn, db: AsyncSession):
+    ref_stmt = select(
+        Title.tmdb_vote_average,
+        Title.release_date,
+        Title.original_language
+    ).where(
+        Title.title_id == q.reference_title_id
+    )
+    ref_result = await db.execute(ref_stmt)
+    ref_data = ref_result.first()
+
+    if not ref_data:
+        raise ValueError(f"Reference title_id {q.reference_title_id} not found.")
+
+    ref_rating, ref_date, ref_lang = ref_data
+    ref_rating = float(ref_rating or 0.0)
+    ref_year = ref_date.year if ref_date else None
+
+    ref_genres_stmt = select(TitleGenre.genre_id).where(
+        TitleGenre.title_id == q.reference_title_id
+    )
+    ref_genres_result = await db.execute(ref_genres_stmt)
+    ref_genres = [row[0] for row in ref_genres_result.all()]
+
+    if ref_genres:
+        genre_match_subq = (
+            select(func.count(TitleGenre.genre_id))
+            .where(
+                TitleGenre.title_id == Title.title_id,
+                TitleGenre.genre_id.in_(ref_genres)
+            )
+            .scalar_subquery()
+        )
+        title_genre_count_subq = (
+            select(func.count(TitleGenre.genre_id))
+            .where(TitleGenre.title_id == Title.title_id)
+            .scalar_subquery()
+        )
+
+        avg_genre_count = (len(ref_genres) + title_genre_count_subq) / 2.0
+        genre_score = (genre_match_subq * 1.0) / avg_genre_count
+    else:
+        genre_score = 0.0
+
+    rating_diff = func.abs(func.coalesce(Title.tmdb_vote_average, 0.0) - ref_rating)
+    rating_score = (10.0 - rating_diff) / 10.0
+
+    if ref_year:
+        title_year = func.extract('year', Title.release_date)
+        year_diff = func.coalesce(func.abs(title_year - ref_year), 50)
+        capped_diff = case((year_diff > 50, 50), else_=year_diff)
+        era_score = 1.0 - (capped_diff / 50.0)
+    else:
+        era_score = 0.5
+
+    if ref_lang:
+        lang_match = case(
+            (Title.original_language == ref_lang, 1.1),
+            else_=1.0
+        )
+    else:
+        lang_match = 1.0
+
+    weighted_base = (genre_score * 0.6) + (era_score * 0.3) + (rating_score * 0.1)
+    similarity_score = (weighted_base * lang_match).label("similarity_score")
+
+    return stmt.add_columns(similarity_score).order_by(
+        similarity_score.desc().nulls_last()
+    )
+
+
 async def _apply_sorting_with_user_settings(
     stmt,
     q: TitleQueryIn,
@@ -356,83 +417,19 @@ async def _apply_sorting_with_user_settings(
                 "sort_direction", DEFAULT_SETTINGS.sort_direction
             ))
 
+    if sort_by is SortBy.similarity:
+        return await _apply_similarity_sorting(stmt, q, db)
 
-    if sort_by == SortBy.similarity:
-        # --- FETCH REFERENCE TITLE ---
-        ref_stmt = select(
-            Title.tmdb_vote_average, 
-            Title.release_date, 
-            Title.original_language
-        ).where(
-            Title.title_id == q.reference_title_id
+    if sort_by is SortBy.name_match:
+        if name_match_score is None:
+            raise ValueError("name_match sorting requires a non-empty fuzzy search query")
+
+        sort_order = (
+            name_match_score.desc().nulls_last()
+            if sort_dir is SortDirection.desc
+            else name_match_score.asc().nulls_last()
         )
-        ref_result = await db.execute(ref_stmt)
-        ref_data = ref_result.first()
-
-        if not ref_data:
-            raise ValueError(f"Reference title_id {q.reference_title_id} not found.")
-
-        ref_rating, ref_date, ref_lang = ref_data
-        ref_rating = float(ref_rating or 0.0)
-        ref_year = ref_date.year if ref_date else None
-
-        ref_genres_stmt = select(TitleGenre.genre_id).where(
-            TitleGenre.title_id == q.reference_title_id
-        )
-        ref_genres_result = await db.execute(ref_genres_stmt)
-        ref_genres = [row[0] for row in ref_genres_result.all()]
-
-        # --- SCORE CALCULATIONS ---
-        # Genre Match Score (Base: 0.0 to 1.0)
-        if ref_genres:
-            genre_match_subq = (
-                select(func.count(TitleGenre.genre_id))
-                .where(
-                    TitleGenre.title_id == Title.title_id,
-                    TitleGenre.genre_id.in_(ref_genres)
-                )
-                .scalar_subquery()
-            )
-            title_genre_count_subq = (
-                select(func.count(TitleGenre.genre_id))
-                .where(TitleGenre.title_id == Title.title_id)
-                .scalar_subquery()
-            )
-            
-            avg_genre_count = (len(ref_genres) + title_genre_count_subq) / 2.0
-            genre_score = (genre_match_subq * 1.0) / avg_genre_count
-        else:
-            genre_score = 0.0
-
-        # Rating Proximity Score (Base: 0.0 to 1.0)
-        rating_diff = func.abs(func.coalesce(Title.tmdb_vote_average, 0.0) - ref_rating)
-        rating_score = (10.0 - rating_diff) / 10.0
-
-        # Era / Release Date Score (Base: 0.0 to 1.0)
-        if ref_year:
-            title_year = func.extract('year', Title.release_date)
-            year_diff = func.coalesce(func.abs(title_year - ref_year), 50)
-            capped_diff = case((year_diff > 50, 50), else_=year_diff)
-            era_score = 1.0 - (capped_diff / 50.0)
-        else:
-            era_score = 0.5
-
-        # Language Match Bonus (Multiplier: 1.0 or 1.1)
-        if ref_lang:
-            lang_match = case(
-                (Title.original_language == ref_lang, 1.1),
-                else_=1.0
-            )
-        else:
-            lang_match = 1.0
-
-        # --- COMBINE VALUES ---
-        weighted_base = (genre_score * 0.6) + (era_score * 0.3) + (rating_score * 0.1)
-        similarity_score = (weighted_base * lang_match).label("similarity_score")
-        
-        stmt = stmt.add_columns(similarity_score)
-        stmt = stmt.order_by(similarity_score.desc().nulls_last())
-        return stmt
+        return stmt.order_by(sort_order)
         
     # Mapping for column sorts
     sort_map = {
@@ -448,7 +445,10 @@ async def _apply_sorting_with_user_settings(
     if sort_by == SortBy.title_name:
         sort_map[SortBy.title_name] = _title_name_sort_expression(locale_ctx)
 
-    col = sort_map.get(sort_by, Title.tmdb_vote_average)
+    if sort_by not in sort_map:
+        raise ValueError(f"Unsupported sort_by value: {sort_by!r}")
+
+    col = sort_map[sort_by]
 
     sort_order = (
         col.desc().nulls_last()

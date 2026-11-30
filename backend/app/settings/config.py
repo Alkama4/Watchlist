@@ -23,6 +23,13 @@ class DefaultSettings(BaseModel):
     def validate_locales(cls, v):
         return parse_list(v)
 
+    @field_validator("sort_by")
+    @classmethod
+    def validate_default_sort_by(cls, value: SortBy) -> SortBy:
+        if value is SortBy.name_match:
+            raise ValueError("name_match cannot be used as a default sort")
+        return value
+
     def get_definitions(self) -> Dict[str, Dict[str, Any]]:
         return {
             name: {

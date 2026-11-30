@@ -209,6 +209,13 @@ class TitleQueryIn(BaseModel):
     def check_similarity_logic(self) -> 'TitleQueryIn':
         if self.sort_by == SortBy.similarity and self.reference_title_id is None:
             raise ValueError("reference_title_id must be provided when sorting by similarity")
+        if self.sort_by == SortBy.name_match and (
+            self.name_match_mode is not NameMatchMode.fuzzy
+            or not (self.query or "").strip()
+        ):
+            raise ValueError(
+                "sort_by='name_match' requires a non-empty query and fuzzy name matching"
+            )
         return self
 
 class TitleQuerySuggestionIn(BaseModel):

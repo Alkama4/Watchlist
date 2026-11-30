@@ -26,6 +26,7 @@ class SortBy(str, Enum):
     imdb_score = "imdb_score"
     popularity = "popularity"
     title_name = "title_name"
+    name_match = "name_match"
     runtime = "runtime"
     release_date = "release_date"
     last_viewed_at = "last_viewed_at"
@@ -34,7 +35,6 @@ class SortBy(str, Enum):
     random = "random"
 
 class NameMatchMode(str, Enum):
-    exact = "exact"
     contains = "contains"
     fuzzy = "fuzzy"
 

@@ -1,6 +1,7 @@
 from fastapi import HTTPException
 from typing import Any
 from app.settings.config import TYPE_MAP
+from app.enums import SortBy
 import enum
 
 def validate_setting_value(raw: Any, expected_type: Any) -> Any:
@@ -16,7 +17,13 @@ def validate_setting_value(raw: Any, expected_type: Any) -> Any:
         # If it's an Enum, we handle the lookup
         if isinstance(converter, type) and issubclass(converter, enum.Enum):
             # Try to match by value (e.g., "tmdb_score")
-            return converter(raw)
+            value = converter(raw)
+            if value is SortBy.name_match:
+                raise HTTPException(
+                    status_code=400,
+                    detail="name_match cannot be used as a default sort"
+                )
+            return value
         
         # Otherwise, use the mapped function (int, parse_list, etc.)
         return converter(raw)
