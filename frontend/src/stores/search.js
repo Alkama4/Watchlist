@@ -10,12 +10,13 @@ const PARAM_MAP = {
     watch_status:     ['status',    'string'],
     is_favourite:     ['fav',       'boolean'],
     in_watchlist:     ['watchlist', 'boolean'],
-    has_jellyfin_link:    ['jellyfin',  'boolean'],
+    has_jellyfin_link:['jellyfin',  'boolean'],
     has_video_assets: ['video',     'boolean'],
     genres_include:   ['genres_inc','array'],
     genres_exclude:   ['genres_exc','array'],
     sort_by:          ['sort',      'string'],
     sort_direction:   ['dir',       'string'],
+    name_match_mode:  ['match',     'string'],
 };
 
 const absoluteInitialSearchParams = {
@@ -29,6 +30,7 @@ const absoluteInitialSearchParams = {
     genres_exclude: [],
     sort_by: 'default',
     sort_direction: 'default',
+    name_match_mode: 'exact',
 };
 
 const initialSearchResults = {
@@ -89,8 +91,16 @@ export const useSearchStore = defineStore('search', () => {
         const isSmart = route.name === 'Smart Collection';
         const collectionId = route.params.smart_collection_id;
         
-        let baseParams = { ...absoluteInitialSearchParams };
-
+        let baseParams = {
+            ...absoluteInitialSearchParams,
+            ...(route.name === 'Search' && {
+                sort_by: 'title_name',
+            }),
+            ...(route.name !== 'Search' && {
+                name_match_mode: 'contains',
+            }),
+        };
+        
         // Determine context baseline
         if (isSmart && SMART_COLLECTIONS[collectionId]) {
             const config = SMART_COLLECTIONS[collectionId];
@@ -228,8 +238,13 @@ export const useSearchStore = defineStore('search', () => {
             const params = {
                 query: query.value,
                 page_number: pageNumber.value,
-                // Only pass filters if we aren't using the TMDB fallback, AND we aren't on the bare search route
-                ...(tmdbFallback.value || currentRouteName.value === 'Search' ? {} : searchParams.value)
+
+                ...(tmdbFallback.value
+                    ? {}
+                    : currentRouteName.value === 'Search'
+                        ? { sort_by: searchParams.value.sort_by }
+                        : searchParams.value
+                )
             };
 
             const response = await (tmdbFallback.value 

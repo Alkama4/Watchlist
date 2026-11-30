@@ -2,7 +2,7 @@ from typing import List, Optional, Annotated
 from pydantic import BaseModel, Field, computed_field, AfterValidator, model_validator
 from datetime import datetime, date
 from babel import Locale, UnknownLocaleError
-from app.enums import ImageType, TitleListStyle, TitleType, SortBy, SortDirection, VideoType
+from app.enums import ImageType, NameMatchMode, TitleListStyle, TitleType, SortBy, SortDirection, VideoType
 from app.config import DEFAULT_MAX_QUERY_LIMIT
 
 
@@ -179,6 +179,7 @@ class TitleLocaleIn(BaseModel):
 # Queries/Searches
 class TitleQueryIn(BaseModel):
     query: Optional[str] = None
+    name_match_mode: Optional[NameMatchMode] = NameMatchMode.fuzzy
     title_type: Optional[TitleType] = None
     is_favourite: Optional[bool] = None
     in_watchlist: Optional[bool] = None

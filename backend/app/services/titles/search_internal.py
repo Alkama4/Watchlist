@@ -6,7 +6,7 @@ from typing import Type
 from app.config import DEFAULT_MAX_QUERY_LIMIT
 from app.settings.config import DEFAULT_SETTINGS
 from app.services.languages import LanguageContext, fill_translated_fields_dynamically, get_iso_639_1_from_locale, get_user_language_context
-from app.enums import SortBy, SortDirection
+from app.enums import SortBy, SortDirection, NameMatchMode
 from app.models import (
     Title,
     Season,
@@ -32,6 +32,8 @@ from app.schemas import (
 )
 
 
+FUZZY_NAME_THRESHOLD = 0.3
+
 def _base_title_query(user_id: int, title_schema, locale_ctx: LanguageContext):
     stmt = (
         select(Title, TitleUserDetails)
@@ -56,14 +58,80 @@ def _base_title_query(user_id: int, title_schema, locale_ctx: LanguageContext):
     return stmt
 
 
+def _apply_name_search(stmt, q: TitleQueryIn):
+    clean_query = (q.query or "").strip()
+
+    if not clean_query:
+        return stmt, None
+
+    # EXACT: Complete title name match (case-insensitive)
+    if q.name_match_mode == NameMatchMode.exact:
+        name_match = exists().where(
+            and_(
+                TitleTranslation.title_id == Title.title_id,
+                func.lower(TitleTranslation.name) == clean_query.lower()
+            )
+        )
+
+        return stmt.where(name_match), None
+
+    # CONTAINS: Partial title name match
+    elif q.name_match_mode == NameMatchMode.contains:
+        # Escape SQL LIKE wildcard characters
+        escaped_query = (
+            clean_query
+            .replace("\\", "\\\\")
+            .replace("%", "\\%")
+            .replace("_", "\\_")
+        )
+
+        name_match = exists().where(
+            and_(
+                TitleTranslation.title_id == Title.title_id,
+                TitleTranslation.name.ilike(
+                    f"%{escaped_query}%",
+                    escape="\\"
+                )
+            )
+        )
+
+        return stmt.where(name_match), None
+
+    # FUZZY: Approximate title name matching
+    elif q.name_match_mode == NameMatchMode.fuzzy:
+        name_match_score = (
+            select(
+                func.max(
+                    func.word_similarity(
+                        clean_query,
+                        TitleTranslation.name
+                    )
+                )
+            )
+            .where(
+                TitleTranslation.title_id == Title.title_id
+            )
+            .correlate(Title)
+            .scalar_subquery()
+        )
+
+        stmt = stmt.add_columns(
+            name_match_score.label("name_match_score")
+        )
+
+        stmt = stmt.where(
+            name_match_score > FUZZY_NAME_THRESHOLD
+        )
+
+        return stmt, name_match_score
+
+    return stmt, None
+
+
 def _apply_filters(stmt, q: TitleQueryIn):
 
-    # TODO: setup a smarter search. get rid of special chars and split by space and just try to fit the sections to the name or original name
-
-    if q.query:
-        stmt = stmt.join(Title.translations).where(
-            TitleTranslation.name.ilike(f"%{q.query}%")
-        )
+    # Name filtering handled in it's seperate method
+    stmt, name_match_score = _apply_name_search(stmt, q)
 
     if q.title_type:
         stmt = stmt.where(Title.title_type == q.title_type)
@@ -220,7 +288,7 @@ def _apply_filters(stmt, q: TitleQueryIn):
     if q.tmdb_collection_ids:
         stmt = stmt.where(Title.tmdb_collection_id.in_(q.tmdb_collection_ids))
 
-    return stmt
+    return stmt, name_match_score
 
 
 async def _get_user_sort_settings(user_id: int, db) -> dict:
@@ -235,11 +303,44 @@ async def _get_user_sort_settings(user_id: int, db) -> dict:
     return {row.key: row.value for row in rows}
 
 
+def _title_name_sort_expression(locale_ctx: LanguageContext):
+    preferred_languages = (
+        locale_ctx.iso_639_1_list if locale_ctx else []
+    )
+
+    language_order = case(
+        *[
+            (TitleTranslation.iso_639_1 == iso, index)
+            for index, iso in enumerate(preferred_languages)
+        ],
+        else_=len(preferred_languages)
+    )
+
+    return (
+        select(TitleTranslation.name)
+        .where(
+            TitleTranslation.title_id == Title.title_id
+        )
+        .order_by(
+            language_order,
+            TitleTranslation.name.asc()
+        )
+        .limit(1)
+        .correlate(Title)
+        .scalar_subquery()
+    )
+
 async def _apply_sorting_with_user_settings(
-    stmt, q: TitleQueryIn, user_id: int, db: AsyncSession
+    stmt,
+    q: TitleQueryIn,
+    user_id: int,
+    db: AsyncSession,
+    name_match_score=None,
+    locale_ctx: LanguageContext = None
 ):
     sort_by = q.sort_by
     sort_dir = q.sort_direction
+    sort_by_was_explicit = sort_by is not SortBy.default
 
     # Load user settings only if the caller asked for "default"
     if sort_by is SortBy.default or sort_dir is SortDirection.default:
@@ -338,23 +439,34 @@ async def _apply_sorting_with_user_settings(
         SortBy.tmdb_score: Title.tmdb_vote_average,
         SortBy.imdb_score: Title.imdb_vote_average,
         SortBy.popularity: Title.tmdb_vote_count,
-        SortBy.title_name: TitleTranslation.name,
         SortBy.runtime: Title.movie_runtime,
         SortBy.release_date: Title.release_date,
         SortBy.last_viewed_at: TitleUserDetails.last_viewed_at,
         SortBy.added_at: TitleUserDetails.added_at,
-        SortBy.random: func.random()
+        SortBy.random: func.random(),
     }
-
-    # TODO: Fix title_name sorting with the current translation search setup
-    # TODO: Fix pagination with random sorting
-    # TODO: Maybe have null runtimes be sorted behind valid runtimes?
+    if sort_by == SortBy.title_name:
+        sort_map[SortBy.title_name] = _title_name_sort_expression(locale_ctx)
 
     col = sort_map.get(sort_by, Title.tmdb_vote_average)
-    if sort_dir is SortDirection.desc:
-        stmt = stmt.order_by(col.desc().nulls_last())
+
+    sort_order = (
+        col.desc().nulls_last()
+        if sort_dir is SortDirection.desc
+        else col.asc().nulls_last()
+    )
+
+    if name_match_score is not None:
+        relevance_order = name_match_score.desc().nulls_last()
+
+        if sort_by_was_explicit:
+            # User-selected sorting takes priority
+            stmt = stmt.order_by(sort_order, relevance_order)
+        else:
+            # Otherwise, prioritize fuzzy relevance
+            stmt = stmt.order_by(relevance_order, sort_order)
     else:
-        stmt = stmt.order_by(col.asc().nulls_last())
+        stmt = stmt.order_by(sort_order)
 
     return stmt
 
@@ -477,12 +589,12 @@ async def run_title_search(
         locale_ctx = await get_user_language_context(db=db, user_id=user_id)
 
     base_stmt = _base_title_query(user_id, title_schema, locale_ctx)
-    base_stmt = _apply_filters(base_stmt, q)
+    base_stmt, name_match_score = _apply_filters(base_stmt, q)
 
     count_stmt = select(func.count()).select_from(base_stmt.subquery())
     total = (await db.execute(count_stmt)).scalar_one()
 
-    stmt = await _apply_sorting_with_user_settings(base_stmt, q, user_id, db)
+    stmt = await _apply_sorting_with_user_settings(base_stmt, q, user_id, db, name_match_score=name_match_score, locale_ctx=locale_ctx)
     stmt = _add_subqueries(stmt)
     stmt, page, size = _apply_pagination(stmt, q)
 
@@ -516,7 +628,7 @@ async def get_title_search_suggestions(
         )
         .where(
             TitleUserDetails.in_library.is_(True),
-            word_sim > 0.3
+            word_sim > FUZZY_NAME_THRESHOLD
         )
         .order_by(word_sim.desc())
         .limit(5)

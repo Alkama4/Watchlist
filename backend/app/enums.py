@@ -33,6 +33,11 @@ class SortBy(str, Enum):
     similarity = "similarity"
     random = "random"
 
+class NameMatchMode(str, Enum):
+    exact = "exact"
+    contains = "contains"
+    fuzzy = "fuzzy"
+
 class Themes(str, Enum):
     void = "void"
     midnight = "midnight"
