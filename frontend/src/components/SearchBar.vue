@@ -63,7 +63,13 @@ async function fetchSuggestions() {
 
     waitingFor.suggestions = true;
     try {
-        const response = await fastApi.titles.searchSuggestions({ query: inputValue.value })
+        const response = await fastApi.titles.search({
+            query: inputValue.value,
+            name_match_mode: 'fuzzy',
+            sort_by: 'name_match',
+            sort_direction: 'desc',
+            page_size: 5,
+        })
         suggestions.value = response.titles.map(t => ({ ...t, isHistory: false }));
     } catch (error) {
         console.error("Failed to load search suggestions", error);

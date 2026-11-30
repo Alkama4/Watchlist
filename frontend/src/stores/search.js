@@ -91,15 +91,7 @@ export const useSearchStore = defineStore('search', () => {
         const isSmart = route.name === 'Smart Collection';
         const collectionId = route.params.smart_collection_id;
         
-        let baseParams = {
-            ...absoluteInitialSearchParams,
-            ...(route.name === 'Search' && {
-                sort_by: 'name_match',
-            }),
-            ...(route.name !== 'Search' && {
-                name_match_mode: 'contains',
-            }),
-        };
+        let baseParams = { ...absoluteInitialSearchParams };
         
         // Determine context baseline
         if (isSmart && SMART_COLLECTIONS[collectionId]) {
@@ -242,8 +234,11 @@ export const useSearchStore = defineStore('search', () => {
                 ...(tmdbFallback.value
                     ? {}
                     : currentRouteName.value === 'Search'
-                        ? { sort_by: searchParams.value.sort_by }
-                        : searchParams.value
+                    ? {
+                        sort_by: 'name_match',
+                        name_match_mode: 'fuzzy',
+                    }
+                    : searchParams.value
                 )
             };
 

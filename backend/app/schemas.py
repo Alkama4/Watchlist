@@ -179,7 +179,7 @@ class TitleLocaleIn(BaseModel):
 # Queries/Searches
 class TitleQueryIn(BaseModel):
     query: Optional[str] = None
-    name_match_mode: Optional[NameMatchMode] = NameMatchMode.fuzzy
+    name_match_mode: Optional[NameMatchMode] = NameMatchMode.contains
     title_type: Optional[TitleType] = None
     is_favourite: Optional[bool] = None
     in_watchlist: Optional[bool] = None
@@ -217,9 +217,6 @@ class TitleQueryIn(BaseModel):
                 "sort_by='name_match' requires a non-empty query and fuzzy name matching"
             )
         return self
-
-class TitleQuerySuggestionIn(BaseModel):
-    query: Optional[str] = None
 
 class TMDBTitleQueryIn(BaseModel):
     query: str
@@ -294,9 +291,6 @@ class TitleListOut(BaseModel):
     page_size: int
     total_items: int
     total_pages: int
-
-class TitleMinimalListOut(BaseModel):
-    titles: List[TitleMinimalOut]
 
 
 ####### Collections #######

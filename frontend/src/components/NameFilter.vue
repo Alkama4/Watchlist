@@ -15,7 +15,7 @@ watch(localQuery, (newVal) => {
     clearTimeout(debounceTimeout);
     debounceTimeout = setTimeout(() => {
         query.value = newVal; // This updates the store -> updates URL -> triggers search
-    }, 500);
+    }, 250);
 });
 
 function onSearchSubmit() {
