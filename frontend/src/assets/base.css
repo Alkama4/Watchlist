@@ -105,6 +105,7 @@ form, .settings-list {
     display: flex;
     flex-direction: column;
     width: 100%;
+    box-sizing: border-box;
 }
 form {
     max-width: 500px;
@@ -137,10 +138,13 @@ form .checkbox-row,
     gap: var(--spacing-sm);
     margin-top: var(--spacing-sm);
     margin-bottom: var(--spacing-md);
-}
-form .checkbox-row input[type="checkbox"],
-.settings-list .checkbox-row input[type="checkbox"] {
-    margin: 0;
+
+    input[type="checkbox"] {
+        margin: 0;
+    }
+    label {
+        padding-bottom: 0;
+    }
 }
 
 /* --------- Basic elements --------- */

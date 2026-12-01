@@ -51,7 +51,7 @@ async function register() {
 <template>
     <div class="register-page">
         <form @submit.prevent="register" class="card">
-            <h1>Register</h1>
+            <h2>Register</h2>
     
             <FormMessage
                 ref="formMessage"

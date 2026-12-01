@@ -77,7 +77,7 @@ async function logIn() {
 </script>
 
 <template>
-    <div class="login-page">
+    <div class="login-page layout-contained">
         <NoticeBlock
             v-if="redirectNotice"
             :type="redirectNotice.type"
@@ -88,8 +88,7 @@ async function logIn() {
             @dismiss="handleNoticeDismiss"
         />
         <form @submit.prevent="logIn" class="card">
-            <h1>Login</h1>
-    
+            <h2>Log In</h2>
             <FormMessage
                 ref="formMessage"
                 :msg="formError"
@@ -130,14 +129,11 @@ async function logIn() {
 
 <style scoped>
 .login-page {
-    min-height: calc(100vh - 36px);
-    padding: var(--spacing-xl) 0;
-    box-sizing: border-box;
+    flex: 1;
     display: flex;
     flex-direction: column;
     gap: var(--spacing-md);
     align-items: center;
     justify-content: center;
 }
-
 </style>
