@@ -78,7 +78,7 @@ async def coordinate_title_fetching(
             locale_ctx=locale_ctx,
             jellyfin_map=jellyfin_map
         )
-        sync_tv_title_watch_count(
+        await sync_tv_title_watch_count(
             db=db,
             user_id=user_id,
             title_id=title_id,
