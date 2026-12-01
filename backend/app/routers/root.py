@@ -25,7 +25,8 @@ from app.enums import (
     SortBy,
     SortDirection,
     TitleListStyle,
-    TitleType
+    TitleType,
+    WatchStatus
 )
 router = APIRouter()
 
@@ -66,7 +67,7 @@ async def get_home_overview(
             "filters": {
                 "sort_by": SortBy.random,
                 "is_released": True,
-                "watch_status": "not_watched",
+                "watch_status": WatchStatus.not_watched,
                 "page_size": 5,
             }
         },
@@ -74,7 +75,7 @@ async def get_home_overview(
             "header": "In Progress",
             "style": TitleListStyle.banner,
             "filters": {
-                "watch_status": "partial",
+                "watch_status": WatchStatus.partial,
                 "title_type": TitleType.tv,
                 "in_watchlist": True,
                 "sort_by": SortBy.last_viewed_at,
@@ -128,7 +129,7 @@ async def get_home_overview(
             "style": TitleListStyle.banner,
             "filters": {
                 "is_released": True,
-                "watch_status": "not_watched",
+                "watch_status": WatchStatus.not_watched,
                 "sort_by": SortBy.tmdb_score,
                 "sort_direction": SortDirection.desc,
                 "page_size": 25
@@ -149,7 +150,7 @@ async def get_home_overview(
             "style": TitleListStyle.poster,
             "filters": {
                 "is_released": True,
-                "watch_status": "not_watched",
+                "watch_status": WatchStatus.not_watched,
                 "sort_by": SortBy.random,
                 "sort_direction": SortDirection.desc,
                 "page_size": 25
@@ -160,7 +161,7 @@ async def get_home_overview(
             "style": TitleListStyle.banner,
             "filters": {
                 "is_released": True,
-                "watch_status": "not_watched",
+                "watch_status": WatchStatus.not_watched,
                 "sort_by": SortBy.popularity,
                 "sort_direction": SortDirection.desc,
                 "page_size": 25
@@ -182,7 +183,7 @@ async def get_home_overview(
             "style": TitleListStyle.poster,
             "filters": {
                 "is_released": True,
-                "watch_status": "not_watched",
+                "watch_status": WatchStatus.not_watched,
                 "min_tmdb_rating": 7,
                 "sort_by": SortBy.popularity,
                 "sort_direction": SortDirection.asc,
@@ -206,7 +207,7 @@ async def get_home_overview(
             "style": TitleListStyle.banner,
             "filters": {
                 "is_released": True,
-                "watch_status": "not_watched",
+                "watch_status": WatchStatus.not_watched,
                 "min_tmdb_rating": 8,
                 "sort_by": SortBy.popularity,
                 "sort_direction": SortDirection.desc,
@@ -218,7 +219,7 @@ async def get_home_overview(
             "style": TitleListStyle.poster,
             "filters": {
                 "is_released": True,
-                "watch_status": "not_watched",
+                "watch_status": WatchStatus.not_watched,
                 "sort_by": SortBy.last_viewed_at,
                 "sort_direction": SortDirection.asc,
                 "page_size": 25
@@ -230,7 +231,7 @@ async def get_home_overview(
             "filters": {
                 "is_released": True,
                 "title_type": TitleType.movie,
-                "watch_status": "completed",
+                "watch_status": WatchStatus.completed,
                 "sort_by": SortBy.last_viewed_at,
                 "sort_direction": SortDirection.asc,
                 "page_size": 25
@@ -242,7 +243,7 @@ async def get_home_overview(
             "filters": {
                 "is_released": True,
                 "title_type": TitleType.tv,
-                "watch_status": "completed",
+                "watch_status": WatchStatus.completed,
                 "sort_by": SortBy.last_viewed_at,
                 "sort_direction": SortDirection.asc,
                 "page_size": 25
@@ -253,7 +254,7 @@ async def get_home_overview(
             "style": TitleListStyle.poster,
             "filters": {
                 "is_released": True,
-                "watch_status": "not_watched",
+                "watch_status": WatchStatus.not_watched,
                 "min_tmdb_rating": 1,
                 "sort_by": SortBy.tmdb_score,
                 "sort_direction": SortDirection.asc,

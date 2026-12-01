@@ -2,7 +2,7 @@ from typing import List, Optional, Annotated
 from pydantic import BaseModel, Field, computed_field, AfterValidator, model_validator
 from datetime import datetime, date
 from babel import Locale, UnknownLocaleError
-from app.enums import ImageType, NameMatchMode, TitleListStyle, TitleType, SortBy, SortDirection, VideoType
+from app.enums import ImageType, NameMatchMode, TitleListStyle, TitleType, SortBy, SortDirection, VideoType, WatchStatus
 from app.config import DEFAULT_MAX_QUERY_LIMIT
 
 
@@ -184,10 +184,7 @@ class TitleQueryIn(BaseModel):
     is_favourite: Optional[bool] = None
     in_watchlist: Optional[bool] = None
     in_library: Optional[bool] = True
-    watch_status: Optional[str] = Field(
-        None,
-        pattern="^(not_watched|partial|completed)$"
-    )
+    watch_status: Optional[WatchStatus] = None
     release_year_min: Optional[int] = None
     release_year_max: Optional[int] = None
     is_released: Optional[bool] = None
@@ -203,7 +200,7 @@ class TitleQueryIn(BaseModel):
     sort_by: Optional[SortBy] = SortBy.default
     sort_direction: Optional[SortDirection] = SortDirection.default
     page_number: Optional[int] = Field(1, ge=1)
-    page_size: Optional[int] = Field(DEFAULT_MAX_QUERY_LIMIT, ge=0)
+    page_size: Optional[int] = Field(DEFAULT_MAX_QUERY_LIMIT, ge=0) # 0 is no limit
 
     @model_validator(mode='after')
     def check_similarity_logic(self) -> 'TitleQueryIn':

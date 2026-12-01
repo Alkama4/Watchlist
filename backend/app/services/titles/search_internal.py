@@ -6,7 +6,7 @@ from typing import Type
 from app.config import DEFAULT_MAX_QUERY_LIMIT
 from app.settings.config import DEFAULT_SETTINGS
 from app.services.languages import LanguageContext, fill_translated_fields_dynamically, get_iso_639_1_from_locale, get_user_language_context
-from app.enums import SortBy, SortDirection, NameMatchMode
+from app.enums import SortBy, SortDirection, NameMatchMode, WatchStatus
 from app.models import (
     Title,
     Season,
@@ -124,7 +124,7 @@ def _apply_filters(stmt, q: TitleQueryIn, locale_ctx: LanguageContext):
         stmt = stmt.where(TitleUserDetails.in_library == q.in_library)
 
     if q.watch_status is not None:
-        if q.watch_status == "not_watched":
+        if q.watch_status == WatchStatus.not_watched:
             # watch_count is 0 AND all episodes either have 0 or no entry
             episode_subq = (
                 select(EpisodeUserDetails.episode_id)
@@ -141,7 +141,7 @@ def _apply_filters(stmt, q: TitleQueryIn, locale_ctx: LanguageContext):
                 ~exists(episode_subq)
             )
 
-        elif q.watch_status == "partial":
+        elif q.watch_status == WatchStatus.partial:
             # watch_count is 0 but at least one episode has > 0
             episode_subq = (
                 select(EpisodeUserDetails.episode_id)
@@ -159,7 +159,7 @@ def _apply_filters(stmt, q: TitleQueryIn, locale_ctx: LanguageContext):
                 exists(episode_subq)
             )
 
-        elif q.watch_status == "completed":
+        elif q.watch_status == WatchStatus.completed:
             # Subquery: all released episodes of the title
             released_episodes_subq = (
                 select(Episode.episode_id)

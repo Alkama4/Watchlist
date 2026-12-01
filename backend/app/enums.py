@@ -15,6 +15,11 @@ class ImageType(str, Enum):
     backdrop = "backdrop"
     logo = "logo"
 
+class WatchStatus(str, Enum):
+    not_watched = "not_watched"
+    partial = "partial"
+    completed = "completed"
+
 class SortDirection(str, Enum):
     default = "default"
     asc = "asc"
