@@ -1,6 +1,6 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.dialects.postgresql import insert
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 from app.integrations import tmdb
 from app.integrations.jellyfin import build_jellyfin_map, fetch_jellyfin_titles, resolve_jellyfin_id
@@ -9,6 +9,7 @@ from app.services.genres import store_title_genres
 from app.services.languages import LanguageContext, get_user_language_context
 from app.services.tmdb_collections import coordinate_tmdb_collection_fetching, init_tmdb_collection
 from app.services.video_assets import link_video_assets
+from backend.app.services.user_flags import sync_tv_title_watch_count
 from app.enums import TitleType
 from app.models import (
     EpisodeTranslation,
@@ -77,10 +78,16 @@ async def coordinate_title_fetching(
             locale_ctx=locale_ctx,
             jellyfin_map=jellyfin_map
         )
+        sync_tv_title_watch_count(
+            db=db,
+            user_id=user_id,
+            title_id=title_id,
+            now=datetime.now(timezone.utc)
+        )
     else:
         raise ValueError(f"Invalid title type: {title_type}")
     
-    # Finalize links and such
+    # Finalize video asset links and logic
     if title_id not in title_ids_to_link:
         title_ids_to_link.append(title_id)
     

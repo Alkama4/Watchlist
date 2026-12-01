@@ -36,7 +36,7 @@ async def set_user_title_value(
 
 # ---------- WATCH COUNTS ----------
 
-async def _sync_tv_title_watch_count(db: AsyncSession, user_id: int, title_id: int, now: datetime):
+async def sync_tv_title_watch_count(db: AsyncSession, user_id: int, title_id: int, now: datetime):
     """
     Recalculates the title's watch count based on released, non-Season-0 episodes.
     Matches the lowest watch count among those valid episodes.
@@ -97,7 +97,7 @@ async def set_title_watch_count(
             title_id, 
             last_watched_at=now, 
             in_library=True,
-            # Don't set watch_count here. Let "_sync_tv_title_watch_count" handle it.
+            # Don't set watch_count here. Let "sync_tv_title_watch_count" handle it.
         )
 
         ep_stmt = (
@@ -132,7 +132,7 @@ async def set_title_watch_count(
             await db.execute(ep_upsert_stmt)
 
         # Sync title watch_count based on episode watch counts
-        await _sync_tv_title_watch_count(db, user_id, title_id, now)
+        await sync_tv_title_watch_count(db, user_id, title_id, now)
 
     await db.commit()
 
@@ -181,7 +181,7 @@ async def set_season_watch_count(
         await db.execute(ep_upsert_stmt)
 
     # Sync title watch_count based on episode watch counts
-    await _sync_tv_title_watch_count(db, user_id, title_id, now)
+    await sync_tv_title_watch_count(db, user_id, title_id, now)
     
     await db.commit()
 
@@ -218,6 +218,6 @@ async def set_episode_watch_count(
     await db.execute(ep_upsert_stmt)
 
     # Sync title watch_count based on episode watch counts
-    await _sync_tv_title_watch_count(db, user_id, title_id, now)
+    await sync_tv_title_watch_count(db, user_id, title_id, now)
 
     await db.commit()
