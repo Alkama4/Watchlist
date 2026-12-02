@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, ref } from 'vue'
-import { fastApi } from '@/utils/fastApi';
+import { fastApi, fetchData } from '@/utils/fastApi';
 import { useAuthStore } from '@/stores/auth';
 import { useSettingsStore } from '@/stores/settings';
 import ModalConfimation from '@/components/modal/ModalConfimation.vue';
@@ -9,7 +9,7 @@ import NoticeBlock from '@/components/NoticeBlock.vue';
 import FormMessage from '@/components/FormMessage.vue';
 import LoadingButton from '@/components/LoadingButton.vue';
 import ThemePicker from '@/components/ThemePicker.vue';
-import { User } from '@boxicons/vue';
+import { CheckCircle, User, XCircle } from '@boxicons/vue';
 
 // Stores
 const auth = useAuthStore();
@@ -23,6 +23,8 @@ const deletePassword = ref('')
 const deletePasswordElement = ref(null)
 const deleteError = ref('')
 const formMessageElement = ref(null)
+const jellyfinConfig = ref({})
+const videoAssetsConfig = ref({})
 
 const waitingFor = ref({});
 
@@ -99,11 +101,39 @@ async function syncJellyfin() {
     }
 }
 
+async function fetchJellyfinConfig() {
+    waitingFor.value.jellyfinConfig = true;
+    try {
+        const response = await fetchData({
+            method: 'get',
+            url: `/config/jellyfin?connection_check=true`
+        })
+        jellyfinConfig.value = response;
+    } finally {
+        waitingFor.value.jellyfinConfig = false;
+    }
+}
+
+async function fetchVideoAssetsConfig() {
+    waitingFor.value.videoAssetsConfig = true;
+    try {
+        const response = await fetchData({
+            method: 'get',
+            url: `/config/video_assets`
+        })
+        videoAssetsConfig.value = response;
+    } finally {
+        waitingFor.value.videoAssetsConfig = false;
+    }
+}
+
 onMounted(async () => {
     // Parallelize for speed
     await Promise.all([
         checkMe(),
-        settingsStore.syncSettings()
+        settingsStore.syncSettings(),
+        fetchJellyfinConfig(),
+        fetchVideoAssetsConfig(),
     ]);
 })
 </script>
@@ -111,7 +141,7 @@ onMounted(async () => {
 <template>
     <div class="account-page layout-contained layout-spacing-top layout-spacing-bottom">
         <div class="profile-column">
-            <div class="card profile-card">
+            <section class="card profile-card">
                 <div class="avatar"><User pack="filled" size="lg"/></div>
                 <h2 class="name">{{ username }}</h2>
                 <p>User ID: {{ user_id }}</p>
@@ -122,22 +152,95 @@ onMounted(async () => {
                     <hr>
                     <button @click="deleteAccountInit" class="btn-negative">Delete Account</button>
                 </div>
-            </div>
-            <h3 style="margin-top: var(--spacing-lg);">Actions</h3>
-            <div class="actions">
-                <LoadingButton
-                    :loading="waitingFor?.jellyfinSync"
-                    @click="syncJellyfin"
-                >
-                    Manually sync Jellyfin
-                </LoadingButton>
-                <RouterLink
-                    to="/video_assets"
-                    class="btn no-deco"
-                >
-                    Manage Video Assets
-                </RouterLink>
-            </div>
+            </section>
+            <section class="integrations">
+                <h2>Integrations</h2>
+                <h4>Jellyfin</h4>
+                <div class="integration-grid">
+                    <span class="row-label">
+                        Configured
+                    </span>
+                    <div class="row-value" :class="{'loading-wave': waitingFor.jellyfinConfig}">
+                        <CheckCircle v-if="jellyfinConfig?.is_configured" pack="filled" style="color: var(--c-positive);"/>
+                        <XCircle v-else pack="filled" style="color: var(--c-negative);"/>
+                    </div>
+
+                    <span class="row-label">Base URL</span>
+                    <component
+                        :is="jellyfinConfig?.base_url ? 'a' : 'div'"
+                        :href="jellyfinConfig?.base_url || undefined"
+                        :target="jellyfinConfig?.base_url ? '_blank' : undefined"
+                        :rel="jellyfinConfig?.base_url ? 'noopener noreferrer' : undefined"
+                        class="row-value"
+                        :class="{ 'loading-wave value-placeholder': waitingFor.jellyfinConfig }"
+                    >
+                        {{ jellyfinConfig?.base_url || '-' }}
+                    </component>
+
+                    <span class="row-label">
+                        API key provided
+                    </span>
+                    <div class="row-value" :class="{'loading-wave': waitingFor.jellyfinConfig}">
+                        <CheckCircle v-if="jellyfinConfig?.api_key_exists" pack="filled" style="color: var(--c-positive);"/>
+                        <XCircle v-else pack="filled" style="color: var(--c-negative);"/>
+                    </div>
+
+                    <span class="row-label">Server ID (Optional)</span>
+                    <div
+                        class="row-value"
+                        :class="{'loading-wave value-placeholder': waitingFor.jellyfinConfig}"
+                    >
+                        {{ jellyfinConfig?.server_id || '-'}}
+                    </div>
+
+                    <span class="row-label">
+                        Server found
+                    </span>
+                    <div class="row-value" :class="{'loading-wave': waitingFor.jellyfinConfig}">
+                        <CheckCircle v-if="jellyfinConfig?.server_reachable" pack="filled" style="color: var(--c-positive);"/>
+                        <XCircle v-else pack="filled" style="color: var(--c-negative);"/>
+                    </div>
+
+                    <span class="row-label">
+                        Authentication success
+                    </span>
+                    <div class="row-value" :class="{'loading-wave': waitingFor.jellyfinConfig}">
+                        <CheckCircle v-if="jellyfinConfig?.auth_success" pack="filled" style="color: var(--c-positive);"/>
+                        <XCircle v-else pack="filled" style="color: var(--c-negative);"/>
+                    </div>
+                </div>
+                <div class="integration-action">
+                    <LoadingButton
+                        id="jellyfin-sync"
+                        :loading="waitingFor?.jellyfinSync"
+                        :disabled="!jellyfinConfig?.auth_success"
+                        @click="syncJellyfin"
+                    >
+                        Manually synchronize
+                    </LoadingButton>
+                    <div class="sync-date">Last synced -</div>
+                    <!-- <div class="sync-date">Last synced {{ timeFormatters.timestampToFullDate("01-01-2000") }}</div> -->
+                </div>
+                
+                <h4>Video assets</h4>
+                <div class="integration-grid">
+                    <span class="row-label">
+                        Configured
+                    </span>
+                    <div class="row-value" :class="{'loading-wave': waitingFor.videoAssetsConfig}">
+                        <CheckCircle v-if="videoAssetsConfig?.is_configured" pack="filled" style="color: var(--c-positive);"/>
+                        <XCircle v-else pack="filled" style="color: var(--c-negative);"/>
+                    </div>
+                </div>
+                <div class="integration-action">
+                    <RouterLink
+                        to="/video_assets"
+                        class="btn no-deco"
+                    >
+                        Manage Video Assets
+                    </RouterLink>
+                </div>
+            </section>
         </div>
 
         <div class="settings-column settings-list">
@@ -256,12 +359,34 @@ onMounted(async () => {
     }
 }
 
-.actions {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-sm);
+.integrations {
+  display: block;
+}
+.integration-grid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-auto-rows: minmax(36px, auto);
+  align-items: center;
+  justify-items: end;
+  column-gap: 16px;
+}
+.row-label {
+  justify-self: start;
+}
+.row-value {
+  text-align: right;
 }
 
+.integration-action {
+    display: flex;
+    flex-direction: column;
+    margin-top: var(--spacing-sm);
+    gap: var(--spacing-sm);
+}
+.sync-date {
+    color: var(--c-text-subtle);
+    font-size: var(--fs-neg-2);
+}
 
 .notice {
     margin-bottom: var(--spacing-md);

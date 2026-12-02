@@ -59,7 +59,7 @@ apiClient.interceptors.response.use(
 
 
 // Helper to make calls with method, url, and optional data/config
-async function fetchData({ method = 'get', url, data = null, config = {} }) {
+export async function fetchData({ method = 'get', url, data = null, config = {} }) {
     const response = await apiClient.request({ method, url, data, ...config });
     console.debug(method.toUpperCase(), url, response);
     return response.data;

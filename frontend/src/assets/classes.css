@@ -81,9 +81,19 @@ span.seperator {
         var(--c-bg-level-1) 40%,
         var(--c-bg-level-2) 70%,
         var(--c-bg-level-1) 100%
-    );
+    );  
     background-size: 200% 100%;
+    border-radius: var(--border-radius-sm);
+    color: transparent;
     animation: loading-wave 1.25s infinite linear;
+
+    &.value-placeholder {
+        min-width: 10ch;
+    }
+
+    * {
+        opacity: 0;
+    }
 }
 @keyframes loading-wave {
     0% {

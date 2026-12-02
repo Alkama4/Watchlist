@@ -522,6 +522,13 @@ class TitleFoldersResponseOut(BaseModel):
 ####### Configs #######
 
 class ConfigJellyfinOut(BaseModel):
-    base_url: Optional[str] = None
-    server_id: Optional[str] = None
+    base_url: str | bool
+    server_id: str | bool
+    api_key_exists: bool
+    is_configured: bool
+    server_reachable: Optional[bool] = None
+    auth_success: Optional[bool] = None
+
+class ConfigVideoAssetsOut(BaseModel):
+    is_configured: bool
     

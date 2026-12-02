@@ -174,12 +174,15 @@ h6 {
     font-size: var(--fs-neg-1);
 }
 
-label {
+label,
+.row-label {
     font-weight: 500;
     color: var(--c-text-subtle);
-    padding-bottom: var(--spacing-xs);
     display: block;
     cursor: auto;
+}
+label {
+    padding-bottom: var(--spacing-xs);
 }
 
 /* Link */

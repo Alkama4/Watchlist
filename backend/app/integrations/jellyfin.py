@@ -6,22 +6,11 @@ JELLYFIN_URL = os.getenv("JELLYFIN_URL")
 JELLYFIN_SERVER_ID = os.getenv("JELLYFIN_SERVER_ID")
 
 
-async def jellyfin_get(path: str, params: dict | None = None) -> dict:
-    # If we setup a seperate toggle for enable/disable jellyfin raise a
-    # error for incomplete setup, but for now just return None.
-
+async def jellyfin_get(path: str, params: dict | None = None) -> dict | str | None:
     if not JELLYFIN_URL or not JELLYFIN_API_KEY:
         return None
 
-    # missing_vars = [name for name, val in {
-    #     "JELLYFIN_API_KEY": JELLYFIN_API_KEY, 
-    #     "JELLYFIN_URL": JELLYFIN_URL
-    # }.items() if not val]
-
-    # if missing_vars:
-    #     raise RuntimeError(f"Missing required configuration: {', '.join(missing_vars)}")
-
-    url = f"{JELLYFIN_URL}{path}"
+    url = f"{JELLYFIN_URL.rstrip('/')}{path}"
     headers = {
         "Authorization": f'MediaBrowser Token="{JELLYFIN_API_KEY}"',
         "Accept": "application/json",
@@ -31,7 +20,10 @@ async def jellyfin_get(path: str, params: dict | None = None) -> dict:
         resp = await client.get(url, headers=headers, params=params)
 
     if resp.status_code != 200:
-        raise RuntimeError(resp.text)
+        raise RuntimeError(f"Jellyfin returned {resp.status_code}: {resp.text}")
+
+    if path == "/health":
+        return resp.text.strip()
 
     return resp.json()
 
