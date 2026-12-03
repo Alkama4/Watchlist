@@ -10,8 +10,8 @@ def parse_list(v: Any) -> List[str]:
     return []
 
 class DefaultSettings(BaseModel):
-    sort_by: SortBy = SortBy.last_viewed_at
-    sort_direction: SortDirection = SortDirection.desc
+    sort_by: SortBy = SortBy.title_name
+    sort_direction: SortDirection = SortDirection.asc
     locales: List[str] = Field(default_factory=lambda: ["en-US"])
     theme: Themes = Themes.midnight
 
@@ -53,4 +53,6 @@ TYPE_MAP: Dict[Any, Callable] = {
 }
 
 REVERSE_TYPE_MAP = {
-    v.__name__: v for v in TYPE_MAP.values() if isinstance(v, type) and issubclass(v, enum.Enum)}
+    **{v.__name__: v for v in TYPE_MAP.values() if isinstance(v, type) and issubclass(v, enum.Enum)},
+    **{str(v): v for v in TYPE_MAP.values() if isinstance(v, type) and issubclass(v, enum.Enum)},
+}

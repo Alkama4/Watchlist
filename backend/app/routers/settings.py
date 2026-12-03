@@ -54,7 +54,6 @@ async def get_all_settings(db: AsyncSession = Depends(get_db)):
         enum_choices = build_enum_choices(s)
         out.append(SettingOut(
             key=s.key,
-            value_type=s.value_type,
             default_value=s.default_value,
             enum_choices=enum_choices,
             label=format_label(s.key)

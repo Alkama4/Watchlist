@@ -77,7 +77,6 @@ const availabilityOptions = [
 ];
 const sortByOptions = [
     { icon: Tmdb, label: 'TMDB', value: 'tmdb_score', type: 'primary' },
-    // { icon: Imdb, label: 'IMDB', value: 'imdb_score', type: 'primary' },
     { icon: ChartTrend, label: 'Popularity', value: 'popularity', type: 'primary' },
     { icon: Capitalize, label: 'Alphabetical', value: 'title_name', type: 'primary' },
     { icon: Timer, label: 'Runtime', value: 'runtime', type: 'primary' },

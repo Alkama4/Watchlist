@@ -62,12 +62,6 @@ async function handleUpdate(key, event) {
     await settingsStore.updateSetting(key, value);
 }
 
-function toggleCustomTheme() {
-    const current = settingsStore.preferences.theme;
-    const nextTheme = (current === 'true-black') ? 'midnight' : 'true-black';
-    settingsStore.updateSetting('theme', nextTheme);
-}
-
 async function deleteAccountInit() {
     if (!await ModalDeleteFirst.value.query()) return;
     ModalDeleteSecond.value.open();
@@ -187,10 +181,10 @@ onMounted(async () => {
 
                     <span class="row-label">Server ID (Optional)</span>
                     <div
-                        class="row-value"
+                        class="row-value break-all"
                         :class="{'loading-wave value-placeholder': waitingFor.jellyfinConfig}"
                     >
-                        {{ jellyfinConfig?.server_id || '-'}}
+                        {{ jellyfinConfig?.server_id || 'df289027ef5c492d936efcf5a20e4915'}}
                     </div>
 
                     <span class="row-label">
@@ -360,21 +354,24 @@ onMounted(async () => {
 }
 
 .integrations {
-  display: block;
+    display: block;
 }
 .integration-grid {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  grid-auto-rows: minmax(36px, auto);
-  align-items: center;
-  justify-items: end;
-  column-gap: 16px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-auto-rows: minmax(36px, auto);
+    align-items: center;
+    justify-items: end;
+    column-gap: 16px;
 }
 .row-label {
-  justify-self: start;
+    justify-self: start;
 }
 .row-value {
-  text-align: right;
+    text-align: right;
+}
+.row-value.break-all {
+    word-break: break-all 
 }
 
 .integration-action {

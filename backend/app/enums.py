@@ -28,7 +28,6 @@ class SortDirection(str, Enum):
 class SortBy(str, Enum):
     default = "default"
     tmdb_score = "tmdb_score"
-    imdb_score = "imdb_score"
     popularity = "popularity"
     title_name = "title_name"
     name_match = "name_match"

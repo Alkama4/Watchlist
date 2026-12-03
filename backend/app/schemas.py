@@ -62,7 +62,6 @@ class EnumChoice(BaseModel):
 
 class SettingOut(BaseModel):
     key: str
-    value_type: str
     default_value: str
     enum_choices: Optional[List[EnumChoice]] = None
     label: str
@@ -531,4 +530,3 @@ class ConfigJellyfinOut(BaseModel):
 
 class ConfigVideoAssetsOut(BaseModel):
     is_configured: bool
-    

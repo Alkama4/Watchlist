@@ -449,7 +449,6 @@ async def _apply_sorting_with_user_settings(
     # Mapping for column sorts.
     sort_map = {
         SortBy.tmdb_score: Title.tmdb_vote_average,
-        SortBy.imdb_score: Title.imdb_vote_average,
         SortBy.popularity: Title.tmdb_vote_count,
         SortBy.runtime: Title.movie_runtime,
         SortBy.release_date: Title.release_date,

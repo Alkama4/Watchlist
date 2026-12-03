@@ -7,9 +7,9 @@ const settings = useSettingsStore();
 
 const textField = ref('');
 const themes = ref([
-    { id: 'void', name: 'Void', description: 'True black for OLED displays' },
     { id: 'midnight', name: 'Midnight', description: 'Cool blue dark mode', default: true },
-    { id: 'amethyst', name: 'Amethyst', description: 'Rich purple darkness' },
+    { id: 'void', name: 'Void', description: 'True black for OLED displays' },
+    { id: 'amethyst', name: 'Amethyst', description: 'Royal purple gems' },
     { id: 'flashbang', name: 'Flashbang', description: 'Cover your eyes', beta: true },
     { id: '16-bit', name: '16-Bit', description: 'Greyscale retro vibes', beta: true },
 ]);
